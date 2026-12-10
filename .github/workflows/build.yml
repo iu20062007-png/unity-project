@@ -1,0 +1,59 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build Android APK (Unity 2022.3.20f1)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Fetch game project from Drive
+        run: |
+          curl -L "https://drive.google.com/uc?export=download&id=15THdvwLK-T7F2ATZosdpUqmEp5WwIa6r" -o project.zip
+          unzip -o project.zip
+          rm project.zip
+          ls Assets Packages ProjectSettings
+
+      - name: Cache Unity Library
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-Android-2022.3.20f1-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: |
+            Library-Android-2022.3.20f1-
+
+      - name: Build with GameCI
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: Android
+          unityVersion: 2022.3.20f1
+          androidExportType: androidPackage
+          buildName: UnityGame
+          buildsPath: build
+          versioning: None
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: UnityGame-APK
+          path: build/Android/*.apk
+          if-no-files-found: error
+
+      - name: Publish APK to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: game-latest
+          name: Unity Game APK
+          files: build/Android/*.apk
+          fail_on_unmatched_files: true
